@@ -4,9 +4,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import App from './App'
 
-const list = { id: 1, title: 'Arbeitsbeginn', description: 'Vorbereitung', items: [
+const list = { id: 1, title: 'Arbeitsbeginn', description: 'Vorbereitung', created_at: '2026-11-01T12:00:00Z', items: [
   { id: 2, title: 'Werkzeug prüfen', completed: false, order_index: 1 }
 ] }
+const sortableLists = [
+  { id: 1, title: 'Alpha', description: 'Teamaufgaben', created_at: '2026-11-03T12:00:00Z', items: [] },
+  { id: 2, title: 'Bravo', description: 'Andere Aufgaben', created_at: '2026-11-01T12:00:00Z', items: [] },
+  { id: 3, title: 'Charlie', description: 'Teamaufgaben', created_at: '2026-11-02T12:00:00Z', items: [] }
+]
 const ok = data => Promise.resolve({ ok: true, json: async () => data })
 
 beforeEach(() => {
@@ -23,7 +28,61 @@ async function ready() {
   await screen.findByRole('button', { name: /Arbeitsbeginn.*Aufgaben erledigt/ })
 }
 
+function visibleChecklistTitles() {
+  return [...document.querySelectorAll('.checklist-title-btn span:first-child')]
+    .map(element => element.textContent)
+}
+
 describe('Deutsche Oberfläche und sichere Bedienung', () => {
+  it('zeigt standardmäßig die neuesten Checklisten und wechselt die Sortierung', async () => {
+    fetch.mockImplementation(() => ok(sortableLists))
+    render(<App />)
+    await screen.findByRole('button', { name: /Alpha.*Aufgaben erledigt/ })
+
+    const sortSelect = screen.getByLabelText('Sortieren nach')
+    expect(sortSelect.value).toBe('created_at-desc')
+    expect(visibleChecklistTitles()).toEqual(['Alpha', 'Charlie', 'Bravo'])
+
+    fireEvent.change(sortSelect, { target: { value: 'created_at-asc' } })
+    expect(visibleChecklistTitles()).toEqual(['Bravo', 'Charlie', 'Alpha'])
+    fireEvent.change(sortSelect, { target: { value: 'title-asc' } })
+    expect(visibleChecklistTitles()).toEqual(['Alpha', 'Bravo', 'Charlie'])
+  })
+
+  it('kombiniert die Suche mit der ausgewählten Sortierung und zeigt null Treffer', async () => {
+    fetch.mockImplementation(() => ok(sortableLists))
+    render(<App />)
+    await screen.findByRole('button', { name: /Alpha.*Aufgaben erledigt/ })
+
+    fireEvent.change(screen.getByLabelText('Sortieren nach'), {
+      target: { value: 'title-desc' }
+    })
+    fireEvent.change(screen.getByLabelText('Checklisten durchsuchen'), {
+      target: { value: 'Teamaufgaben' }
+    })
+    expect(visibleChecklistTitles()).toEqual(['Charlie', 'Alpha'])
+
+    fireEvent.change(screen.getByLabelText('Checklisten durchsuchen'), {
+      target: { value: 'nicht vorhanden' }
+    })
+    expect(screen.getByText(/Keine passenden Checklisten gefunden/)).toBeTruthy()
+    expect(screen.getByLabelText('Sortieren nach').value).toBe('title-desc')
+  })
+
+  it('behält die Sortierung nach einer Datenaktualisierung bei', async () => {
+    fetch.mockImplementation(() => ok(sortableLists))
+    render(<App />)
+    await screen.findByRole('button', { name: /Alpha.*Aufgaben erledigt/ })
+    fireEvent.change(screen.getByLabelText('Sortieren nach'), {
+      target: { value: 'title-desc' }
+    })
+
+    fireEvent.click(screen.getByRole('button', { name: 'Aktualisieren' }))
+    await waitFor(() => expect(fetch).toHaveBeenCalledTimes(2))
+    expect(screen.getByLabelText('Sortieren nach').value).toBe('title-desc')
+    expect(visibleChecklistTitles()).toEqual(['Charlie', 'Bravo', 'Alpha'])
+  })
+
   it('unterscheidet fehlgeschlagenes Laden von einer leeren Sammlung', async () => {
     fetch.mockRejectedValueOnce(new TypeError('Failed to fetch'))
     render(<App />)

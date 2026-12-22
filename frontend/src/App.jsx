@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react'
 import './index.css'
 import { filterChecklists } from './utils/filterChecklists'
+import { sortChecklists } from './utils/sortChecklists'
 
 import { API_BASE } from './utils/apiBase'
 import { sessionHeaders } from './utils/session'
@@ -23,6 +24,7 @@ export default function App() {
   const [newChecklistDesc, setNewChecklistDesc] = useState('')
   const [newItemTitle, setNewItemTitle] = useState('')
   const [searchQuery, setSearchQuery] = useState('')
+  const [sortBy, setSortBy] = useState('created_at-desc')
   const [pending, setPending] = useState('')
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
@@ -31,7 +33,10 @@ export default function App() {
   const searchInput = useRef(null)
   const itemInput = useRef(null)
   const busy = Boolean(pending)
-  const filteredChecklists = filterChecklists(checklists, searchQuery)
+  const visibleChecklists = sortChecklists(
+    filterChecklists(checklists, searchQuery),
+    sortBy
+  )
 
   // The ref locks immediately, including repeated events before React renders.
   async function runAction(key, task, failureMessage, successMessage = '') {
@@ -209,20 +214,31 @@ export default function App() {
             </button>
           </form>
 
+          <div className="checklist-sort">
+            <label htmlFor="checklist-sort">Sortieren nach</label>
+            <select id="checklist-sort" className="input-field" value={sortBy}
+              onChange={event => setSortBy(event.target.value)}>
+              <option value="created_at-desc">Neueste zuerst</option>
+              <option value="created_at-asc">Älteste zuerst</option>
+              <option value="title-asc">Titel A–Z</option>
+              <option value="title-desc">Titel Z–A</option>
+            </select>
+          </div>
+
           <div className="checklist-search">
             <label htmlFor="checklist-search">Checklisten durchsuchen</label>
             <input id="checklist-search" ref={searchInput} type="search" className="input-field"
               placeholder="Titel oder Beschreibung suchen …" value={searchQuery}
               onChange={event => setSearchQuery(event.target.value)} />
             {searchQuery && <button type="button" className="btn btn-secondary" onClick={clearSearch}>Suche zurücksetzen</button>}
-            {loaded && <p className="search-summary">{filteredChecklists.length} von {checklists.length} Checklisten</p>}
+            {loaded && <p className="search-summary">{visibleChecklists.length} von {checklists.length} Checklisten</p>}
           </div>
 
           <div className="checklists-list">
             {!loaded ? <p className="empty-state">{busy ? 'Checklisten werden geladen …' : 'Keine Daten geladen. Bitte erneut aktualisieren.'}</p>
               : checklists.length === 0 ? <p className="empty-state">Noch keine Checklisten vorhanden. Lege deine erste Checkliste an.</p>
-                : filteredChecklists.length === 0 ? <p className="empty-state">Keine passenden Checklisten gefunden. Versuche einen anderen Suchbegriff.</p>
-                  : filteredChecklists.map(checklist => (
+                : visibleChecklists.length === 0 ? <p className="empty-state">Keine passenden Checklisten gefunden. Versuche einen anderen Suchbegriff.</p>
+                  : visibleChecklists.map(checklist => (
                     <div key={checklist.id} className={`checklist-item ${selectedChecklist?.id === checklist.id ? 'active' : ''}`}>
                       <button type="button" className="checklist-title-btn" disabled={busy}
                         aria-pressed={selectedChecklist?.id === checklist.id} onClick={() => selectChecklist(checklist.id)}>

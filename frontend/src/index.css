@@ -334,6 +334,9 @@ button:disabled { cursor: not-allowed; opacity: 0.55; }
 .btn-secondary { background: #edf0ff; color: #3348a0; }
 .btn-secondary:hover:not(:disabled) { background: #dfe5ff; }
 .create-form label, .checklist-search label, .item-input-group label { font-size: 0.9rem; font-weight: 600; }
+.checklist-sort { display: flex; flex-direction: column; gap: 0.5rem; margin-bottom: 1.25rem; }
+.checklist-sort label { font-size: 0.9rem; font-weight: 600; }
+.checklist-sort select { width: 100%; }
 .checklist-search { display: flex; flex-direction: column; gap: 0.5rem; margin-bottom: 1.25rem; }
 .search-summary { font-size: 0.85rem; color: #555; }
 .item-count { color: #555; flex-shrink: 0; white-space: nowrap; }
