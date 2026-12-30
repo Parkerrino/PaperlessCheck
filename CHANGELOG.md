@@ -10,6 +10,8 @@ the [project roadmap](README.md#roadmap).
 
 ## [Unreleased]
 
+## [1.3.0] - 2026-12-30
+
 ### Selfhost authentication
 
 - Add CLI-managed accounts, scrypt password hashes, revocable PostgreSQL sessions,
@@ -25,7 +27,7 @@ the [project roadmap](README.md#roadmap).
 ### Security
 
 - Generate disposable scan database credentials per run instead of storing a fixed password.
-- Document narrowly scoped scanner-job and negative-test exceptions; API authentication findings remain open.
+- Document narrowly scoped scanner-job and negative-test exceptions; authenticated API scans verify access with and without a session.
 
 - Reject null characters in checklist titles/descriptions and item titles before database access.
 - Remove unrestricted backend CORS access; browser clients use the same-origin API proxy.
@@ -40,10 +42,11 @@ the [project roadmap](README.md#roadmap).
   duplicate submissions, preserved inputs, search reset, and progress updates.
 - Configurable frontend API root with a same-origin `/api` default and Vite proxy.
 - Isolated ZAP API-scan prototype with a disposable database, local reports,
-  and a manual CI workflow that preserves scan artifacts. First local pilot completed with findings; remediation rescan pending.
+  and a manual CI workflow that preserves scan artifacts. Authenticated scans verify successful reads and writes through ZAP.
 
 ### Changed
 
+- Updated frontend and backend dependencies; backend container uses Python 3.14.
 - German interface labels, document language, confirmations and user feedback.
 - Disable conflicting actions during requests and preserve inputs after failures.
 - Show checklist names in deletion confirmations and update the view after writes.
@@ -199,8 +202,9 @@ Initial MVP release. Published on GitHub using the tag `Release`.
 
 - Initial CI integration and lint/format checks.
 - SQL schema and sample data setup for displaying the example checklists.
-[Unreleased]: https://github.com/Parkerrino/PaperlessCheck/compare/v1.2.1...HEAD
-[1.2.1]: https://github.com/Parkerrino/PaperlessCheck/compare/1.2.0...v1.2.1
+[Unreleased]: https://github.com/Parkerrino/PaperlessCheck/compare/v1.3.0...HEAD
+[1.3.0]: https://github.com/Parkerrino/PaperlessCheck/compare/1.2.1...v1.3.0
+[1.2.1]: https://github.com/Parkerrino/PaperlessCheck/compare/1.2.0...1.2.1
 [1.2.0]: https://github.com/Parkerrino/PaperlessCheck/compare/1.1.1...1.2.0
 [1.1.1]: https://github.com/Parkerrino/PaperlessCheck/compare/1.1.0...1.1.1
 [1.1.0]: https://github.com/Parkerrino/PaperlessCheck/compare/Release...1.1.0
