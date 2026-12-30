@@ -35,6 +35,7 @@ the [project roadmap](README.md#roadmap).
 
 ### Added
 
+- Sort checklists by creation date or title, with newest-first as the default.
 - Eight UI regression tests for the German checklist interface, deletion flows,
   duplicate submissions, preserved inputs, search reset, and progress updates.
 - Configurable frontend API root with a same-origin `/api` default and Vite proxy.

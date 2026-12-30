@@ -11,6 +11,10 @@ by title or description.
 - Use the German interface, named deletion confirmations, visible save states,
   preserved inputs after errors, and search reset.
 - Search checklist titles and descriptions, ignoring case and surrounding whitespace.
+- Sort checklists by creation date (newest or oldest first) or German title order
+  (A–Z or Z–A); newest first is the default.
+- Checklists with missing or invalid creation dates appear after dated checklists
+  for either date direction; ties are ordered by ascending numeric ID.
 - Store checklists and items in PostgreSQL.
 - Validate API input before accessing the database for rejected requests.
 - Run the application with Docker Compose.
@@ -258,9 +262,8 @@ npm test
 npm run build
 ```
 
-`npm test` runs Vitest once. Search tests cover title and description matches,
-case-insensitive matching, surrounding whitespace, empty queries, no matches,
-and missing or null descriptions.
+`npm test` runs Vitest once. Frontend tests cover checklist search, sorting
+including missing or invalid dates, and their combined behavior.
 
 ### Backend
 
