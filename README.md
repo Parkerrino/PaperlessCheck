@@ -417,3 +417,17 @@ This version requires a user login. Before first use or after upgrading an exist
 installation, run the additive auth migration and create an account using the
 [Selfhost authentication guide](docs/selfhost-auth.md). Existing checklists remain
 in a shared workspace. HTTPS and secure cookies are the deployment default.
+
+## Checklist export
+
+After signing in, select **Alle Checklisten exportieren** to download
+`paperlesscheck-export.json`. The export includes all checklists regardless
+of the current search filter.
+
+The JSON document uses `format_version: 1` and includes titles,
+descriptions, items, item order and completion status. Database IDs,
+timestamps and account data are excluded. Nullable fields retain `null`.
+
+See [the export format](docs/checklist-export.md) for details.
+This export does not replace a full PostgreSQL backup.
+Import is not yet available.
