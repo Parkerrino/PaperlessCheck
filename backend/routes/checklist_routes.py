@@ -8,10 +8,8 @@ import psycopg2
 from flask import Blueprint, Response, jsonify, request
 from psycopg2.extras import RealDictCursor
 
-from services.validation_service import (
-    validate_checklist_data,
-    validate_checklist_item_data,
-)
+import services.validation_service
+from services.export_service import build_checklist_export
 
 logger = logging.getLogger(__name__)
 
@@ -75,6 +73,60 @@ def health() -> tuple[Response, int]:
         return jsonify({"status": "unhealthy", "database": "disconnected"}), 500
 
 
+@checklist_bp.route("/export", methods=["GET"])
+def export_checklists() -> tuple[Response, int]:
+    """Download all checklists and items as versioned JSON."""
+    try:
+        with db_cursor() as cur:
+            cur.execute("""
+                SELECT
+                    c.id AS checklist_id,
+                    c.title AS checklist_title,
+                    c.description,
+                    i.id AS item_id,
+                    i.title AS item_title,
+                    i.order_index,
+                    i.completed
+                FROM checklists AS c
+                LEFT JOIN checklist_items AS i ON i.checklist_id = c.id
+                ORDER BY c.id, i.order_index NULLS LAST, i.id
+                """)
+            rows = cur.fetchall()
+
+        checklists_by_id: dict[int, dict[str, Any]] = {}
+
+        for row in rows:
+            checklist = checklists_by_id.setdefault(
+                row["checklist_id"],
+                {
+                    "title": row["checklist_title"],
+                    "description": row["description"],
+                    "items": [],
+                },
+            )
+
+            if row["item_id"] is not None:
+                checklist["items"].append(
+                    {
+                        "title": row["item_title"],
+                        "order_index": row["order_index"],
+                        "completed": row["completed"],
+                    }
+                )
+
+        payload = build_checklist_export(list(checklists_by_id.values()))
+        response = jsonify(payload)
+        response.headers["Content-Disposition"] = (
+            'attachment; filename="paperlesscheck-export.json"'
+        )
+        response.headers["Cache-Control"] = "no-store"
+
+        return response, 200
+    except Exception:
+        logger.exception("Failed to export checklists")
+        return _server_error()
+
+
 @checklist_bp.route("", methods=["GET"])
 def get_checklists() -> tuple[Response, int]:
     """Get all checklists with their items (single grouped query)."""
@@ -133,7 +185,7 @@ def create_checklist() -> tuple[Response, int]:
     try:
         data = _json_body()
 
-        errors = validate_checklist_data(data)
+        errors = services.validation_service.validate_checklist_data(data)
         if errors:
             return jsonify({"errors": errors}), 400
 
@@ -157,7 +209,7 @@ def update_checklist(checklist_id: int) -> tuple[Response, int]:
     try:
         data = _json_body()
 
-        errors = validate_checklist_data(data)
+        errors = services.validation_service.validate_checklist_data(data)
         if errors:
             return jsonify({"errors": errors}), 400
 
@@ -200,7 +252,7 @@ def add_item(checklist_id: int) -> tuple[Response, int]:
     try:
         data = _json_body()
 
-        errors = validate_checklist_item_data(data)
+        errors = services.validation_service.validate_checklist_item_data(data)
         if errors:
             return jsonify({"errors": errors}), 400
 
@@ -228,7 +280,7 @@ def update_item(item_id: int) -> tuple[Response, int]:
     try:
         data = _json_body()
 
-        errors = validate_checklist_item_data(data)
+        errors = services.validation_service.validate_checklist_item_data(data)
         if errors:
             return jsonify({"errors": errors}), 400
 

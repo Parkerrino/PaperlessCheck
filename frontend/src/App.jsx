@@ -170,7 +170,35 @@ export default function App() {
     }, 'Das Löschen der Aufgabe konnte nicht bestätigt werden. Aktualisiere die Übersicht, um den aktuellen Stand zu prüfen.',
     `Die Aufgabe „${item.title}“ wurde gelöscht.`)
   }
+  function exportChecklists() {
+    return runAction('export', async () => {
+      const data = await request('/export')
 
+      if (data.format_version !== 1 || !Array.isArray(data.checklists)) {
+        throw new Error('Ungültiges Exportformat')
+      }
+
+      const blob = new Blob(
+        [JSON.stringify(data, null, 2)],
+        { type: 'application/json;charset=utf-8' }
+      )
+      const url = URL.createObjectURL(blob)
+      const link = document.createElement('a')
+
+      try {
+        link.href = url
+        link.download = 'paperlesscheck-export.json'
+        document.body.appendChild(link)
+        link.click()
+      } finally {
+        link.remove()
+        // Give the browser time to start consuming the download.
+        window.setTimeout(() => URL.revokeObjectURL(url), 1000)
+      }
+    },
+    'Die Checklisten konnten nicht exportiert werden. Bitte versuche es erneut.',
+    'Der Download wurde gestartet.')
+  }
   function clearSearch() {
     setSearchQuery('')
     searchInput.current?.focus()
@@ -187,10 +215,23 @@ export default function App() {
       </header>
 
       {error && <div className="error-message" role="alert">{error}</div>}
-      <div className="feedback-region" role="status" aria-live="polite" aria-atomic="true">
-        {busy ? <p className="status-message">{pending === 'load' || pending === 'detail'
-          ? 'Daten werden geladen …' : 'Änderung wird gespeichert …'}</p>
-          : notice && <p className="success-message">{notice}</p>}
+            <div
+        className="feedback-region"
+        role="status"
+        aria-live="polite"
+        aria-atomic="true"
+      >
+        {busy ? (
+          <p className="status-message">
+            {pending === 'export'
+              ? 'Export wird erstellt …'
+              : pending === 'load' || pending === 'detail'
+                ? 'Daten werden geladen …'
+                : 'Änderung wird gespeichert …'}
+          </p>
+        ) : notice && (
+          <p className="success-message">{notice}</p>
+        )}
       </div>
 
       <div className="container" aria-busy={busy}>
@@ -200,6 +241,16 @@ export default function App() {
             <button type="button" className="btn btn-secondary" disabled={busy}
               onClick={loadChecklists}>Aktualisieren</button>
           </div>
+                    <button
+            type="button"
+            className="btn btn-secondary"
+            disabled={busy || !loaded}
+            onClick={exportChecklists}
+          >
+            {pending === 'export'
+              ? 'Export wird erstellt …'
+              : 'Alle Checklisten exportieren'}
+          </button>
           <form onSubmit={createChecklist} className="create-form">
             <label htmlFor="checklist-title">Titel der Checkliste</label>
             <input id="checklist-title" className="input-field" placeholder="Zum Beispiel: Arbeitsbeginn"

@@ -10,6 +10,14 @@ the [project roadmap](README.md#roadmap).
 
 ## [Unreleased]
 
+### Added
+- Versioned JSON export of all checklists, including descriptions, items,
+  item order and completion status.
+- Download button with loading feedback, error handling and protection
+  against repeated clicks.
+- Backend, PostgreSQL integration and frontend tests for checklist export.
+
+
 ## [1.3.0] - 2026-12-30
 
 ### Selfhost authentication

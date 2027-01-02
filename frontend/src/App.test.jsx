@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import React from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import App from './App'
 
 const list = { id: 1, title: 'Arbeitsbeginn', description: 'Vorbereitung', created_at: '2026-11-01T12:00:00Z', items: [
@@ -169,5 +169,150 @@ describe('Deutsche Oberfläche und sichere Bedienung', () => {
     resolveRequest({ ok: true, json: async () => ({ ...list.items[0], completed: true }) })
     await waitFor(() => expect(checkbox.checked).toBe(true))
     expect(screen.getByRole('progressbar').value).toBe(1)
+  })
+}) // Ende der bisherigen Tests
+
+describe('Checklisten-Export', () => {
+  let createObjectURL
+  let revokeObjectURL
+  let downloadClick
+  let downloadedLink
+
+  beforeEach(() => {
+    createObjectURL = vi.fn(() => 'blob:paperless-export')
+    revokeObjectURL = vi.fn()
+
+    const OriginalURL = globalThis.URL
+    class TestURL extends OriginalURL {}
+    TestURL.createObjectURL = createObjectURL
+    TestURL.revokeObjectURL = revokeObjectURL
+    vi.stubGlobal('URL', TestURL)
+
+    downloadedLink = null
+    downloadClick = vi.spyOn(HTMLAnchorElement.prototype, 'click')
+      .mockImplementation(function () {
+        downloadedLink = this
+      })
+  })
+
+  afterEach(() => {
+    if (vi.isFakeTimers()) {
+      vi.runOnlyPendingTimers()
+      vi.useRealTimers()
+    }
+  })
+
+  async function prepareExport(initialLists = [list]) {
+    fetch.mockImplementationOnce(() => ok(initialLists))
+    render(<App />)
+
+    const button = screen.getByRole('button', {
+      name: 'Alle Checklisten exportieren'
+    })
+    await waitFor(() => expect(button.disabled).toBe(false))
+
+    vi.useFakeTimers()
+    return button
+  }
+
+  it('lädt vollständige Exportdaten trotz aktivem Suchfilter herunter', async () => {
+    const button = await prepareExport()
+    const payload = {
+      format_version: 1,
+      checklists: [{
+        title: 'Ölprüfung',
+        description: 'Grüße aus Hamburg',
+        items: [{
+          title: 'Ölstand prüfen',
+          order_index: 1,
+          completed: true
+        }]
+      }]
+    }
+    const blobSpy = vi.spyOn(globalThis, 'Blob')
+
+    fireEvent.change(screen.getByLabelText('Checklisten durchsuchen'), {
+      target: { value: 'kein Treffer' }
+    })
+    fetch.mockImplementationOnce(() => ok(payload))
+
+    await act(async () => {
+      fireEvent.click(button)
+    })
+
+    expect(fetch.mock.calls[1][0]).toMatch(/\/checklists\/export$/)
+    expect(fetch.mock.calls[1][1].credentials).toBe('include')
+    expect(blobSpy).toHaveBeenCalledWith(
+      [JSON.stringify(payload, null, 2)],
+      { type: 'application/json;charset=utf-8' }
+    )
+    expect(createObjectURL).toHaveBeenCalledTimes(1)
+    expect(downloadClick).toHaveBeenCalledTimes(1)
+    expect(downloadedLink.download).toBe('paperlesscheck-export.json')
+    expect(downloadedLink.getAttribute('href')).toBe('blob:paperless-export')
+    expect(downloadedLink.isConnected).toBe(false)
+    expect(screen.getByText('Der Download wurde gestartet.')).toBeTruthy()
+
+    act(() => vi.advanceTimersByTime(1000))
+    expect(revokeObjectURL).toHaveBeenCalledWith('blob:paperless-export')
+  })
+
+  it('zeigt bei einem Serverfehler eine Meldung und startet keinen Download', async () => {
+    const button = await prepareExport()
+    fetch.mockResolvedValueOnce({ ok: false, status: 500 })
+
+    await act(async () => {
+      fireEvent.click(button)
+    })
+
+    expect(screen.getByRole('alert').textContent)
+      .toContain('konnten nicht exportiert werden')
+    expect(createObjectURL).not.toHaveBeenCalled()
+    expect(downloadClick).not.toHaveBeenCalled()
+    expect(button.disabled).toBe(false)
+  })
+
+  it('verhindert einen zweiten Export während einer laufenden Anfrage', async () => {
+    const button = await prepareExport()
+    let resolveExport
+    fetch.mockImplementationOnce(() => new Promise(resolve => {
+      resolveExport = resolve
+    }))
+
+    fireEvent.click(button)
+    fireEvent.click(button)
+
+    expect(fetch).toHaveBeenCalledTimes(2)
+    expect(button.disabled).toBe(true)
+    expect(downloadClick).not.toHaveBeenCalled()
+
+    await act(async () => {
+      resolveExport({
+        ok: true,
+        status: 200,
+        json: async () => ({ format_version: 1, checklists: [] })
+      })
+    })
+
+    expect(downloadClick).toHaveBeenCalledTimes(1)
+    expect(button.disabled).toBe(false)
+  })
+
+  it('exportiert auch eine leere Sammlung', async () => {
+    const button = await prepareExport([])
+    const payload = { format_version: 1, checklists: [] }
+    const blobSpy = vi.spyOn(globalThis, 'Blob')
+    fetch.mockImplementationOnce(() => ok(payload))
+
+    await act(async () => {
+      fireEvent.click(button)
+    })
+
+    expect(blobSpy).toHaveBeenCalledWith(
+      [JSON.stringify(payload, null, 2)],
+      { type: 'application/json;charset=utf-8' }
+    )
+    expect(downloadClick).toHaveBeenCalledTimes(1)
+    expect(screen.queryByRole('alert')).toBeNull()
   })
 })
